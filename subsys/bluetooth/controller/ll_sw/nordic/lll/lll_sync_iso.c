@@ -1417,7 +1417,15 @@ isr_rx_next_subevent:
 
 		start_us = hcto;
 		hcto = radio_tmr_start_us(0U, start_us);
-		LL_ASSERT_ERR(hcto == (start_us + 1U));
+		if (hcto != (start_us + 1U)) {
+			/* The subevent start is already past (ISR latency, e.g. another role's
+			 * prepare at the same priority): end this BIG event here, its remaining
+			 * subevents count as not received.
+			 */
+			isr_rx_done(param);
+
+			return;
+		}
 
 		/* Add 8 us * subevents so far, as radio was setup to listen
 		 * 4 us early and subevents could have a 4 us drift each until
@@ -1434,7 +1442,15 @@ isr_rx_next_subevent:
 
 		start_us = hcto;
 		hcto = radio_tmr_start_us(0U, start_us);
-		LL_ASSERT_ERR(hcto == (start_us + 1U));
+		if (hcto != (start_us + 1U)) {
+			/* The subevent start is already past (ISR latency, e.g. another role's
+			 * prepare at the same priority): end this BIG event here, its remaining
+			 * subevents count as not received.
+			 */
+			isr_rx_done(param);
+
+			return;
+		}
 
 		hcto += ((EVENT_JITTER_US + EVENT_TICKER_RES_MARGIN_US +
 			  lll->window_widening_event_us) << 1) +

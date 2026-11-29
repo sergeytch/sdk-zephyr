@@ -963,6 +963,17 @@ void lll_conn_pdu_tx_prep(struct lll_conn *lll, struct pdu_data **pdu_data_tx)
 		lll->empty = 1U;
 
 		p = (void *)radio_pkt_empty_get();
+
+		/* The empty PDU buffer is shared with the ISO roles, which store
+		 * their own header fields in it (BIS CSSN/CSTF, CIS CIE/NPI).
+		 */
+		p->ll_id = PDU_DATA_LLID_DATA_CONTINUE;
+		p->len = 0U;
+		p->rfu = 0U;
+#if defined(CONFIG_BT_CTLR_DF_CONN_CTE_TX) || defined(CONFIG_BT_CTLR_DF_CONN_CTE_RX)
+		p->cp = 0U;
+#endif /* CONFIG_BT_CTLR_DF_CONN_CTE_TX || CONFIG_BT_CTLR_DF_CONN_CTE_RX */
+
 		if (link || FORCE_MD_CNT_GET()) {
 			p->md = 1U;
 		} else {
@@ -1320,11 +1331,6 @@ static void empty_tx_init(void)
 
 	p = (void *)radio_pkt_empty_get();
 	p->ll_id = PDU_DATA_LLID_DATA_CONTINUE;
-
-	/* cp, rfu, and resv fields in the empty PDU buffer is statically
-	 * zero initialized at power up and these values in this buffer are
-	 * not modified at runtime.
-	 */
 }
 
 #if defined(CONFIG_BT_CTLR_DF_CONN_CTE_RX)

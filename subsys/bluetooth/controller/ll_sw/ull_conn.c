@@ -1337,8 +1337,11 @@ void ull_conn_done(struct node_rx_event_done *done)
 
 #if defined(CONFIG_BT_CTLR_PERIPHERAL_RESERVE_MAX)
 #if defined(CONFIG_BT_CTLR_DATA_LENGTH)
-		tx_time = lll->dle.eff.max_tx_time;
-		rx_time = lll->dle.eff.max_rx_time;
+		/* The effective times are not reduced when the PHY gets faster */
+		tx_time = MIN(lll->dle.eff.max_tx_time,
+			      PDU_DC_MAX_US(lll->dle.eff.max_tx_octets, lll->phy_tx));
+		rx_time = MIN(lll->dle.eff.max_rx_time,
+			      PDU_DC_MAX_US(lll->dle.eff.max_rx_octets, lll->phy_rx));
 
 #else /* CONFIG_BT_CTLR_DATA_LENGTH */
 		tx_time = MAX(PDU_DC_MAX_US(PDU_DC_PAYLOAD_SIZE_MIN, 0),
@@ -2385,6 +2388,13 @@ void ull_conn_update_parameters(struct ll_conn *conn, uint8_t is_cu_proc, uint8_
 	defined(CONFIG_BT_CTLR_SLOT_RESERVATION_UPDATE)
 		max_tx_time = lll->dle.eff.max_tx_time;
 		max_rx_time = lll->dle.eff.max_rx_time;
+#if defined(CONFIG_BT_CTLR_PHY)
+		/* The effective times are not reduced when the PHY gets faster */
+		max_tx_time = MIN(max_tx_time,
+				  PDU_DC_MAX_US(lll->dle.eff.max_tx_octets, lll->phy_tx));
+		max_rx_time = MIN(max_rx_time,
+				  PDU_DC_MAX_US(lll->dle.eff.max_rx_octets, lll->phy_rx));
+#endif /* CONFIG_BT_CTLR_PHY */
 
 #else /* !CONFIG_BT_CTLR_DATA_LENGTH ||
        * !CONFIG_BT_CTLR_SLOT_RESERVATION_UPDATE

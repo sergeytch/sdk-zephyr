@@ -314,6 +314,11 @@ static uint8_t pu_update_eff_times(struct ll_conn *conn, struct proc_ctx *ctx)
 		return 1U;
 	}
 
+#if defined(CONFIG_BT_CTLR_SLOT_RESERVATION_UPDATE)
+	/* The event time reservation depends on the PHY even when the effective times stay */
+	lll->evt_len_upd = 1U;
+#endif /* CONFIG_BT_CTLR_SLOT_RESERVATION_UPDATE */
+
 	return 0U;
 }
 #endif /* CONFIG_BT_CTLR_DATA_LENGTH */

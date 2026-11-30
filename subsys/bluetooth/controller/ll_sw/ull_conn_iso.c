@@ -844,6 +844,7 @@ void ull_conn_iso_start(struct ll_conn *conn, uint16_t cis_handle,
 {
 	struct ll_conn_iso_group *cig;
 	struct ll_conn_iso_stream *cis;
+	uint32_t ticks_at_expire_acl;
 	uint32_t ticks_remainder;
 	uint32_t ticks_periodic;
 	uint32_t ticker_status;
@@ -926,6 +927,10 @@ void ull_conn_iso_start(struct ll_conn *conn, uint16_t cis_handle,
 
 	ticker_id = TICKER_ID_CONN_ISO_BASE + ll_conn_iso_group_handle_get(cig);
 
+	/* cig_offset_calc() removes the ticker jitter from the ticks passed in, a late start
+	 * recalculates the offset from the unmodified ticks.
+	 */
+	ticks_at_expire_acl = ticks_at_expire;
 	cig_offset_us = cig_offset_calc(cig, cis, cis->offset, &ticks_at_expire, remainder);
 
 	if (false) {
@@ -981,6 +986,7 @@ void ull_conn_iso_start(struct ll_conn *conn, uint16_t cis_handle,
 
 			iso_interval_us = cig->iso_interval * ISO_INT_UNIT_US;
 			acl_latency_us &= 0xFFFFFFFFUL;
+			ticks_at_expire = ticks_at_expire_acl;
 			cig_offset_us = cig_instant_latency_calc(cig, cis, acl_latency_us,
 								 iso_interval_us, &ticks_at_expire,
 								 remainder);
@@ -1019,6 +1025,7 @@ void ull_conn_iso_start(struct ll_conn *conn, uint16_t cis_handle,
 			LL_ASSERT_ERR(acl_latency_us <= UINT32_MAX);
 
 			acl_latency_us &= 0xFFFFFFFFUL;
+			ticks_at_expire = ticks_at_expire_acl;
 			cig_offset_us = cig_instant_latency_calc(cig, cis, acl_latency_us,
 								 iso_interval_us, &ticks_at_expire,
 								 remainder);

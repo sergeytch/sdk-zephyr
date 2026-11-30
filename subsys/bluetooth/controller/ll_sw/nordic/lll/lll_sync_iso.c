@@ -1426,13 +1426,7 @@ isr_rx_next_subevent:
 		start_us = hcto;
 		hcto = radio_tmr_start_us(0U, start_us);
 		if (hcto != (start_us + 1U)) {
-			/* The subevent start is already past (ISR latency, e.g. another role's
-			 * prepare at the same priority): end this BIG event here, its remaining
-			 * subevents count as not received.
-			 */
-			isr_rx_done(param);
-
-			return;
+			goto isr_rx_start_late;
 		}
 
 		/* Add 8 us * subevents so far, as radio was setup to listen
@@ -1451,13 +1445,7 @@ isr_rx_next_subevent:
 		start_us = hcto;
 		hcto = radio_tmr_start_us(0U, start_us);
 		if (hcto != (start_us + 1U)) {
-			/* The subevent start is already past (ISR latency, e.g. another role's
-			 * prepare at the same priority): end this BIG event here, its remaining
-			 * subevents count as not received.
-			 */
-			isr_rx_done(param);
-
-			return;
+			goto isr_rx_start_late;
 		}
 
 		hcto += ((EVENT_JITTER_US + EVENT_TICKER_RES_MARGIN_US +
@@ -1513,6 +1501,14 @@ isr_rx_next_subevent:
 	if (IS_ENABLED(CONFIG_BT_CTLR_PROFILE_ISR) && (trx_done != 0U)) {
 		lll_prof_send();
 	}
+
+	return;
+
+isr_rx_start_late:
+	/* The radio could not be started at the subevent start, which has already passed. Close
+	 * the BIG event; its remaining subevents are not received.
+	 */
+	isr_rx_done(param);
 }
 
 static void isr_rx_done(void *param)

@@ -1454,8 +1454,8 @@ int ll_iso_tx_mem_enqueue(uint16_t handle, void *node_tx, void *link)
 		struct ll_conn_iso_stream *cis;
 
 		cis = ll_conn_iso_stream_get(handle);
-		/* A CIS being torn down has flushed and released its TX queue; a PDU
-		 * queued after that would never be sent nor acked.
+		/* The TX flush of a CIS teardown runs in LLL context and releases the queue; a PDU
+		 * queued after it would never be sent nor acknowledged.
 		 */
 		if (!cis->established || cis->teardown || !cis->lll.memq_tx.tail) {
 			return -ENOTCONN;
@@ -1964,10 +1964,11 @@ static isoal_status_t ll_iso_pdu_emit(struct node_tx_iso *node_tx,
 	link = iso_tx_pool_acquire(&mem_link_iso_tx.free);
 	LL_ASSERT_ERR(link);
 
+	/* On an enqueue error ISOAL releases the node through ll_iso_pdu_release(), and the
+	 * link with it.
+	 */
+	node_tx->link = link;
 	if (ll_iso_tx_mem_enqueue(handle, node_tx, link)) {
-		/* ISOAL releases the node on this error; the link is ours to return */
-		iso_tx_pool_release(link, &mem_link_iso_tx.free);
-
 		return ISOAL_STATUS_ERR_PDU_EMIT;
 	}
 

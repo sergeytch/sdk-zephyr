@@ -464,11 +464,27 @@ static int common_prepare_cb(struct lll_prepare_param *p, bool is_resume)
 	ull = HDR_LLL2ULL(lll);
 	ticks_at_event += lll_event_offset_get(ull);
 
-	ticks_at_start = ticks_at_event;
-	ticks_at_start += HAL_TICKER_US_TO_TICKS(EVENT_OVERHEAD_START_US);
+#if defined(CONFIG_BT_CENTRAL)
+	if (is_resume && !lll->conn) {
+#else /* !CONFIG_BT_CENTRAL */
+	if (is_resume) {
+#endif /* !CONFIG_BT_CENTRAL */
+		/* A preempted continuous scan retained the HF clock and needs no prepare margin:
+		 * listen from the earliest safe compare. An initiator keeps the margin its first
+		 * connection event offset was calculated with.
+		 */
+		ticks_at_start = ticker_ticks_now_get() +
+				 HAL_TICKER_US_TO_TICKS(HAL_RADIO_ISR_LATENCY_MAX_US) +
+				 HAL_TICKER_CNTR_CMP_OFFSET_MIN +
+				 HAL_TICKER_CNTR_SET_LATENCY;
+		remainder_us = radio_tmr_start_tick(0, ticks_at_start);
+	} else {
+		ticks_at_start = ticks_at_event;
+		ticks_at_start += HAL_TICKER_US_TO_TICKS(EVENT_OVERHEAD_START_US);
 
-	remainder = p->remainder;
-	remainder_us = radio_tmr_start(0, ticks_at_start, remainder);
+		remainder = p->remainder;
+		remainder_us = radio_tmr_start(0, ticks_at_start, remainder);
+	}
 
 	/* capture end of Rx-ed PDU, for initiator to calculate first
 	 * central event or extended scan to schedule auxiliary channel

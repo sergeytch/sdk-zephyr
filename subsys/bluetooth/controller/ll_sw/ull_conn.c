@@ -2415,6 +2415,20 @@ void ull_conn_update_parameters(struct ll_conn *conn, uint8_t is_cu_proc, uint8_
 	* !CONFIG_BT_CTLR_SLOT_RESERVATION_UPDATE
 	*/
 
+		/* Without the maximum reservation, a peripheral keeps the empty PDU reservation it
+		 * uses at connection setup and after a PHY or data length update.
+		 */
+		if ((lll->role == BT_HCI_ROLE_PERIPHERAL) &&
+		    !IS_ENABLED(CONFIG_BT_CTLR_PERIPHERAL_RESERVE_MAX)) {
+#if defined(CONFIG_BT_CTLR_PHY)
+			max_tx_time = PDU_MAX_US(0U, 0U, lll->phy_tx);
+			max_rx_time = PDU_MAX_US(0U, 0U, lll->phy_rx);
+#else /* !CONFIG_BT_CTLR_PHY */
+			max_tx_time = PDU_MAX_US(0U, 0U, PHY_1M);
+			max_rx_time = PDU_MAX_US(0U, 0U, PHY_1M);
+#endif /* !CONFIG_BT_CTLR_PHY */
+		}
+
 		/* Calculate event time reservation */
 		slot_us = max_tx_time + max_rx_time;
 		slot_us += lll->tifs_rx_us + (EVENT_CLOCK_JITTER_US << 1);

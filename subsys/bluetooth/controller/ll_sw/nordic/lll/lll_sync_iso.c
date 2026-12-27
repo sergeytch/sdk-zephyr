@@ -1508,7 +1508,8 @@ isr_rx_start_late:
 	/* The radio could not be started at the subevent start, which has already passed. Close
 	 * the BIG event; its remaining subevents are not received.
 	 */
-	isr_rx_done(param);
+	radio_isr_set(isr_done, param);
+	radio_disable();
 }
 
 static void isr_rx_done(void *param)

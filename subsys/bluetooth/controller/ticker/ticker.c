@@ -2702,6 +2702,11 @@ reschedule_in_window_hop_over:
 			ticker_id_next = ticker_next->next;
 		}
 
+		/* No place left in the window: search a whole window next time */
+		if (ext_data->is_drift_in_window && (ticks_to_expire == 0U)) {
+			ext_data->ticks_drift = 0U;
+		}
+
 		ext_data->ticks_drift += ticks_to_expire;
 
 		/* Place the ticker node sorted by expiration time and adjust

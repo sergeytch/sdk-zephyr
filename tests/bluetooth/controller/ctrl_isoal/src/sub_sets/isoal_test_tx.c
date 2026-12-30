@@ -3940,6 +3940,53 @@ ZTEST(test_tx_framed, test_tx_framed_find_correct_tx_event)
 				      &tx_sdu_frag_buf.sdu_tx);
 
 	RUN_TX_FRAMED_FIND_CORRECT_TX_EVENT();
+
+	/* Test    : Selection of event for a subsequent SDU where
+	 *           -- SDU packet number has wrapped since the last SDU
+	 *           -- SDUs were skipped across the wrap
+	 *           -- Payload number is ahead of selected event
+	 *           -- Target event and reference point are two events ahead
+	 *           -- Time stamp is valid
+	 *           -- Time stamp indicates that target event - 1 is feasible
+	 * Expected:
+	 * -- Skipped SDUs are counted modulo the packet number's 16 bits
+	 * -- Target event -1 is selected based on the time stamp and
+	 *    calculations are based on that reference
+	 * -- Payload number continues from last
+	 * -- Time offset is based on the SDUs time stamp
+	 */
+	in_sdu_packet_sn = 5;
+	in_target_event = 2001;
+	in_sdu_timestamp = 9249;
+	in_cntr_timestamp = 9249;
+	in_ref_point = in_sdu_timestamp + (iso_interval_us * 2) - 50;
+
+	pp->initialized = 1U;
+	session->tx_time_stamp = 0;
+	session->tx_time_offset = 0;
+	session->last_input_sn = UINT16_MAX - 4;
+	session->last_input_time_stamp = in_sdu_timestamp - sdu_interval;
+	pp->payload_number = ((in_target_event - 1) * BN) + 1;
+
+	expect_sdus_skipped = 9;
+	expect_payload_number = pp->payload_number;
+	expect_ref_point = in_ref_point - iso_interval_us;
+	expected_timestamp = in_sdu_timestamp;
+	expect_time_offset = expect_ref_point - expected_timestamp;
+
+	isoal_test_init_tx_sdu_buffer(&tx_sdu_frag_buf);
+	isoal_test_create_sdu_fagment(BT_ISO_SINGLE,
+				      &testdata[testdata_indx],
+				      (testdata_size - testdata_indx),
+				      in_sdu_total_size,
+				      in_sdu_packet_sn,
+				      in_sdu_timestamp,
+				      in_cntr_timestamp,
+				      in_ref_point,
+				      in_target_event,
+				      &tx_sdu_frag_buf.sdu_tx);
+
+	RUN_TX_FRAMED_FIND_CORRECT_TX_EVENT();
 }
 
 /**

@@ -1828,6 +1828,26 @@ static isoal_status_t isoal_tx_try_emit_pdu(struct isoal_source *source,
 }
 
 /**
+ * @brief Number of SDUs skipped between the last input SDU and this one, from
+ *        the packet sequence numbers. The sequence number is 16 bits wide and
+ *        wraps, so the difference is taken modulo 2^16.
+ * @param  packet_sn      Packet sequence number of the incoming SDU
+ * @param  last_input_sn  Packet sequence number of the last input SDU
+ * @return                Number of skipped SDUs; zero if the SDU is next in
+ *                        sequence, repeats the last number or is behind it
+ */
+static uint16_t isoal_tx_sdus_skipped_by_sn(uint16_t packet_sn, uint16_t last_input_sn)
+{
+	const uint16_t sn_diff = packet_sn - last_input_sn;
+
+	if (sn_diff > 1U && sn_diff <= (UINT16_MAX / 2U)) {
+		return sn_diff - 1U;
+	}
+
+	return 0U;
+}
+
+/**
  * @brief Get the next unframed payload number for transmission based on the
  *        input meta data in the TX SDU and the current production information.
  * @param  source_hdl[in]      Destination source handle
@@ -1883,12 +1903,13 @@ uint16_t isoal_tx_unframed_get_next_payload_number(isoal_source_handle_t source_
 			 * SDU interval, the time stamp is checked if the
 			 * sequence number doesn't change.
 			 */
-			if (tx_sdu->packet_sn > session->last_input_sn + 1) {
+			sdus_skipped = isoal_tx_sdus_skipped_by_sn(tx_sdu->packet_sn,
+								   session->last_input_sn);
+			if (sdus_skipped > 0U) {
 				/* Packet sequence number is not consecutive.
-				 * Find the number of skipped SDUs based on the
+				 * The number of skipped SDUs is based on the
 				 * difference in the packet sequence number.
 				 */
-				sdus_skipped = (tx_sdu->packet_sn - session->last_input_sn) - 1;
 				*payload_number = pp->payload_number +
 							(sdus_skipped * session->pdus_per_sdu);
 
@@ -2368,9 +2389,10 @@ static uint16_t isoal_tx_framed_find_correct_tx_event(const struct isoal_source 
 							      &time_diff);
 
 			/* Priority is given to the sequence number */
-			if (tx_sdu->packet_sn > session->last_input_sn + 1) {
+			sdus_skipped = isoal_tx_sdus_skipped_by_sn(tx_sdu->packet_sn,
+								   session->last_input_sn);
+			if (sdus_skipped > 0U) {
 				ISOAL_LOG_DBGV("[%p] Using packet_sn for skipped SDUs", source_ctx);
-				sdus_skipped = (tx_sdu->packet_sn - session->last_input_sn) - 1;
 
 			} else if (tx_sdu->packet_sn == session->last_input_sn &&
 				   time_diff_valid && time_diff > session->sdu_interval) {
